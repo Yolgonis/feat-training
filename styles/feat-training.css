@@ -296,19 +296,6 @@
   }
 }
 
-/* ---------- Pencere alanları (okunabilirlik) ---------- */
-.dialog .form-group select,
-.dialog .form-group input {
-  background: #f2eee3 !important;
-  color: #1f1a12 !important;
-  border: 1px solid #7a6a45 !important;
-}
-
-.dialog .form-group select option {
-  background: #f2eee3 !important;
-  color: #1f1a12 !important;
-}
-
 /* ---------- GM dashboard ---------- */
 .ftd {
   --ft-gold: #d6b45f;
@@ -340,7 +327,7 @@
 
 /* Tablo */
 .ftd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.ftd-table thead tr { background: none; }
+.ftd-table thead, .ftd-table thead tr { background: none; }
 .ftd-table th { padding: 0 12px 8px; text-align: left; font-size: 12px; font-weight: 400; color: var(--ftd-faint); background: none; border-bottom: 1px solid var(--ftd-line); }
 .ftd-table td { padding: 12px; vertical-align: middle; border-bottom: 1px solid var(--ftd-line); }
 .ftd-table tbody tr { background: none; transition: background-color 150ms var(--ftd-ease); }
