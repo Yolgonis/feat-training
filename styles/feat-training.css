@@ -65,9 +65,7 @@
 
 .ft-eyebrow {
   display: block;
-  font-size: 0.7rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   color: var(--ft-muted);
 }
 
@@ -142,7 +140,7 @@
   height: 12px;
   background: #fff;
   border-color: var(--ft-gold);
-  box-shadow: 0 0 0 3px rgba(214, 180, 95, 0.35);
+  border-width: 2px;
 }
 
 .ft-progress-meta {
@@ -161,7 +159,7 @@
 
 .ft-percent {
   font-size: 1.1rem;
-  font-weight: 700;
+  font-weight: 500; font-variant-numeric: tabular-nums;
   color: var(--ft-text);
 }
 
@@ -184,7 +182,7 @@
 
 .ft-stat-value {
   font-size: 1.2rem;
-  font-weight: 700;
+  font-weight: 500; font-variant-numeric: tabular-nums;
   color: var(--ft-text);
 }
 
@@ -312,103 +310,120 @@
 }
 
 /* ---------- GM dashboard ---------- */
+.ftd {
+  --ft-gold: #d6b45f;
+  --ft-gold-dim: rgba(214, 180, 95, 0.35);
+  --ft-border: rgba(214, 180, 95, 0.28);
+  --ftd-text: #ece6d6;
+  --ftd-muted: #a8a08c;
+  --ftd-faint: #7d776a;
+  --ftd-line: rgba(255, 255, 255, 0.08);
+  --ftd-raised: rgba(255, 255, 255, 0.05);
+  --ftd-ease: cubic-bezier(0.2, 0, 0, 1);
+  color: var(--ftd-text);
+}
 
-.ftd-table { width: 100%; border-collapse: collapse; }
-.ftd-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; padding: 0.3rem 0.5rem; }
-.ftd-table td { padding: 0.45rem 0.5rem; vertical-align: middle; border-top: 1px solid rgba(255, 255, 255, 0.07); }
-.ftd-name a { cursor: pointer; font-weight: 600; }
-.ftd-progress { min-width: 200px; }
-.ftd-progress .ft-bar { margin-bottom: 0.2rem; }
-.ftd-chip { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; background: rgba(255, 255, 255, 0.08); }
-.ftd-check { background: rgba(214, 180, 95, 0.25); }
-.ftd-recover { background: rgba(124, 207, 139, 0.2); }
-.ftd-done { background: rgba(124, 207, 139, 0.35); }
-.ftd-ok { opacity: 0.7; }
-.ftd-actions { white-space: nowrap; text-align: right; }
-.ftd-actions button { width: 2rem; height: 2rem; line-height: 1; margin-left: 0.2rem; cursor: pointer; }
-.ftd-empty { opacity: 0.7; padding: 1rem; text-align: center; }
-
-/* ---------- Dashboard: ek ---------- */
-.ftd-summary { display: flex; gap: 1.2rem; flex-wrap: wrap; padding: 0.2rem 0.5rem 0.7rem; font-size: 0.85rem; opacity: 0.9; }
-.ftd-summary strong { font-size: 1.1rem; margin-right: 0.2rem; }
-.ftd-name { display: flex; align-items: center; gap: 0.5rem; }
-.ftd-name img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255, 255, 255, 0.2); }
-.ftd-muted { opacity: 0.6; }
-.ftd-drop { opacity: 0.55; font-size: 0.85rem; }
-.ftd-row-check { background: rgba(214, 180, 95, 0.1); }
-.ftd-row-done { background: rgba(124, 207, 139, 0.1); }
-.ftd-table tr.ftd-over { outline: 2px dashed rgba(214, 180, 95, 0.7); outline-offset: -2px; }
-.ftd-actions button:disabled { opacity: 0.3; cursor: default; }
-
-/* ---------- Dashboard: sekmeler ve ayarlar ---------- */
-.ftd-tabs { display: flex; gap: 0.3rem; margin-bottom: 0.7rem; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
-.ftd-tabs a { padding: 0.4rem 0.9rem; cursor: pointer; opacity: 0.65; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.ftd-tabs a.active { opacity: 1; border-bottom-color: rgba(214, 180, 95, 0.9); }
+/* Sekmeler */
+.ftd-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--ftd-line); }
+.ftd-tabs a { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; margin-bottom: -1px; color: var(--ftd-muted); border-bottom: 2px solid transparent; cursor: pointer; transition: color 150ms var(--ftd-ease), border-color 150ms var(--ftd-ease); }
+.ftd-tabs a:hover { color: var(--ftd-text); text-shadow: none; }
+.ftd-tabs a.active { color: var(--ftd-text); border-bottom-color: var(--ft-gold); }
 .ftd-panel { display: none; }
 .ftd-panel.active { display: block; }
-.ftd-set-group { margin-bottom: 1rem; padding: 0.7rem 0.9rem; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; }
-.ftd-set-group h3 { margin: 0 0 0.5rem; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: #d6b45f; border: none; }
-.ftd-set { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; }
-.ftd-set + .ftd-set { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+
+/* Özet satırı */
+.ftd-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 0 4px 16px; font-size: 13px; color: var(--ftd-muted); }
+.ftd-summary strong { margin-right: 4px; font-size: 18px; font-weight: 500; color: var(--ftd-text); font-variant-numeric: tabular-nums; }
+.ftd-summary .ftd-zero strong { color: var(--ftd-faint); }
+.ftd-summary-end { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.ftd-summary-end small { color: var(--ftd-faint); font-size: 12px; }
+
+/* Tablo */
+.ftd-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ftd-table thead tr { background: none; }
+.ftd-table th { padding: 0 12px 8px; text-align: left; font-size: 12px; font-weight: 400; color: var(--ftd-faint); background: none; border-bottom: 1px solid var(--ftd-line); }
+.ftd-table td { padding: 12px; vertical-align: middle; border-bottom: 1px solid var(--ftd-line); }
+.ftd-table tbody tr { background: none; transition: background-color 150ms var(--ftd-ease); }
+.ftd-table tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+.ftd-table small { display: block; margin-top: 4px; font-size: 12px; color: var(--ftd-muted); }
+.ftd-table tr.ftd-over { outline: 1px dashed var(--ft-gold); outline-offset: -1px; background: rgba(214, 180, 95, 0.06); }
+.ftd-row-check { box-shadow: inset 2px 0 0 var(--ft-gold); }
+.ftd-row-done { box-shadow: inset 2px 0 0 #7ccf8b; }
+
+.ftd-name { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.ftd-name img { width: 36px; height: 36px; flex: none; border: 1px solid var(--ftd-line); border-radius: 50%; object-fit: cover; }
+.ftd-name a { font-size: 15px; font-weight: 500; color: var(--ftd-text); cursor: pointer; }
+.ftd-name a:hover { color: var(--ft-gold); text-shadow: none; }
+.ftd-drop { color: var(--ftd-faint); white-space: nowrap; }
+.ftd-progress { min-width: 220px; }
+.ftd-progress .ft-bar { height: 12px; }
+.ftd-progress small { font-variant-numeric: tabular-nums; }
+.ftd-table .ftd-warn { color: #e0a96d; }
+.ftd-warn i { margin-right: 4px; }
+.ftd-empty { padding: 32px 16px; text-align: center; color: var(--ftd-muted); }
+
+/* Durum etiketi: renkli nokta + sakin metin */
+.ftd-chip { display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 10px; font-size: 12px; white-space: nowrap; color: var(--ftd-text); background: var(--ftd-raised); border: 1px solid var(--ftd-line); border-radius: 12px; }
+.ftd-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ftd-muted); }
+.ftd-chip.ftd-muted { color: var(--ftd-faint); background: none; }
+.ftd-chip.ftd-muted::before { background: var(--ftd-faint); }
+.ftd-chip.ftd-check::before { background: var(--ft-gold); }
+.ftd-chip.ftd-recover::before { background: #8db8e8; }
+.ftd-chip.ftd-done::before { background: #7ccf8b; }
+.ftd-chip.ftd-ok { color: var(--ftd-muted); }
+.ftd-chip.ftd-ok::before { background: #7ccf8b; opacity: 0.6; }
+
+/* Düğmeler */
+.ftd-actions { width: 1%; white-space: nowrap; }
+.ftd-btns { display: flex; align-items: center; gap: 8px; }
+.ftd .ftd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; height: 32px; min-height: 0; margin: 0; padding: 0 12px; font-size: 13px; font-weight: 400; line-height: 1; white-space: nowrap; color: var(--ftd-text); background: var(--ftd-raised); border: 1px solid var(--ftd-line); border-radius: 8px; box-shadow: none; cursor: pointer; transition: color 150ms var(--ftd-ease), background-color 150ms var(--ftd-ease), border-color 150ms var(--ftd-ease); }
+.ftd .ftd-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.14); box-shadow: none; }
+.ftd .ftd-btn:active:not(:disabled) { transform: scale(0.97); }
+.ftd .ftd-btn:focus-visible { outline: 1px solid var(--ft-gold); outline-offset: 1px; box-shadow: none; }
+.ftd .ftd-btn i { width: 14px; margin: 0; font-size: 12px; text-align: center; color: var(--ftd-muted); }
+.ftd .ftd-btn-primary { color: #1c1810; background: var(--ft-gold); border-color: var(--ft-gold); font-weight: 500; }
+.ftd .ftd-btn-primary i { color: #1c1810; }
+.ftd .ftd-btn-primary:hover:not(:disabled) { color: #1c1810; background: #e2c473; border-color: #e2c473; }
+.ftd .ftd-btn-icon { width: 32px; padding: 0; }
+.ftd .ftd-btn-danger:hover:not(:disabled) { background: rgba(220, 90, 80, 0.16); border-color: rgba(220, 90, 80, 0.4); }
+.ftd .ftd-btn-danger:hover:not(:disabled) i { color: #e88a80; }
+.ftd .ftd-btn:disabled { opacity: 0.35; cursor: default; }
+.ftd-btn-group { display: inline-flex; gap: 2px; padding: 2px; background: rgba(0, 0, 0, 0.2); border-radius: 10px; }
+.ftd .ftd-btn-group .ftd-btn { height: 28px; border-color: transparent; background: none; }
+.ftd .ftd-btn-group .ftd-btn.ftd-btn-icon { width: 28px; }
+
+/* Ayarlar sekmesi */
+.ftd-set-group { margin-bottom: 16px; padding: 12px 16px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--ftd-line); border-radius: 12px; }
+.ftd-set-group h3 { margin: 0 0 4px; padding: 0; font-size: 13px; font-weight: 500; color: var(--ft-gold); border: none; }
+.ftd-set { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 8px 0; }
+.ftd-set + .ftd-set { border-top: 1px solid var(--ftd-line); }
 .ftd-set-bool { justify-content: flex-start; }
-.ftd-set-text { display: flex; flex-direction: column; gap: 0.1rem; }
-.ftd-set-text small { opacity: 0.65; }
-.ftd-set input[type="number"] { width: 6rem; flex: none; text-align: right; }
+.ftd-set-text { display: flex; flex-direction: column; gap: 4px; }
+.ftd-set-text strong { font-weight: 500; }
+.ftd-set-text small { font-size: 12px; color: var(--ftd-muted); }
+.ftd-set input[type="number"] { width: 96px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .ftd-set input[type="checkbox"] { flex: none; }
-.ftd-set select { width: 14rem; flex: none; }
-.ftd-set-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 0.2rem; }
+.ftd-set select { width: 224px; flex: none; }
+.ftd-set-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 4px; }
 .ftd-saved { color: #7ccf8b; }
 
-/* Dashboard düğmeleri: yazılı ve gruplu */
-.ftd-actions { text-align: left; }
-.ftd-btns { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.ftd-actions .ftd-btn { width: auto; height: auto; min-height: 0; margin: 0; padding: 0.25rem 0.65rem; font-size: 0.78rem; line-height: 1.3; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
-.ftd-actions .ftd-btn-primary { background: rgba(214, 180, 95, 0.3); border-color: rgba(214, 180, 95, 0.8); font-weight: 600; }
-.ftd-actions .ftd-btn-danger { opacity: 0.75; }
-.ftd-actions .ftd-btn-danger:hover:not(:disabled) { opacity: 1; background: rgba(220, 90, 80, 0.25); }
+/* Karakter seçimi penceresi */
+.ftd-picks-tools { display: flex; gap: 8px; margin-bottom: 12px; }
+.ftd-picks-tools button { flex: 1; height: 28px; font-size: 12px; }
+.ftd-picks { display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; }
+.ftd-pick { display: grid; grid-template-columns: auto 32px 1fr auto; align-items: center; gap: 12px; min-height: 44px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+.ftd-pick:hover { background: rgba(255, 255, 255, 0.04); }
+.ftd-pick img { width: 32px; height: 32px; border: none; border-radius: 50%; object-fit: cover; }
+.ftd-pick small { font-size: 12px; opacity: 0.65; }
+.ftd-pick:has(input:not(:checked)) img,
+.ftd-pick:has(input:not(:checked)) span { opacity: 0.45; }
 
 /* Dashboard kaydırma: pencere sabit yükseklikte, aktif sekme kendi içinde kayar */
 .ftd-dialog .window-content { overflow: hidden; }
 .ftd-dialog .dialog-content { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .ftd-dialog .ftd { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.ftd-dialog .ftd-panel.active { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 0.3rem; }
+.ftd-dialog .ftd-panel.active { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
 .ftd-dialog .dialog-form { flex: 1 1 auto; min-height: 0; }
-
-/* Dashboard / Trainings: daha büyük ve rahat okunur */
-.ftd-trainings { font-size: 1.05rem; }
-.ftd-trainings .ftd-summary { font-size: 1rem; gap: 1.8rem; padding: 0.3rem 0.6rem 0.9rem; }
-.ftd-trainings .ftd-summary strong { font-size: 1.5rem; }
-.ftd-trainings .ftd-table th { font-size: 0.78rem; padding: 0.5rem 0.7rem; }
-.ftd-trainings .ftd-table td { padding: 0.9rem 0.7rem; }
-.ftd-trainings .ftd-name { gap: 0.8rem; }
-.ftd-trainings .ftd-name img { width: 46px; height: 46px; border-width: 2px; }
-.ftd-trainings .ftd-name a { font-size: 1.15rem; }
-.ftd-trainings .ftd-table small { font-size: 0.85rem; }
-.ftd-trainings .ftd-progress { min-width: 260px; }
-.ftd-trainings .ftd-progress .ft-bar { height: 20px; margin-bottom: 0.4rem; }
-.ftd-trainings .ftd-progress .ft-marker { width: 10px; height: 10px; }
-.ftd-trainings .ftd-progress .ft-marker.pending { width: 15px; height: 15px; }
-.ftd-trainings .ftd-chip { font-size: 0.9rem; padding: 0.2rem 0.75rem; }
-.ftd-trainings .ftd-actions .ftd-btn { font-size: 0.92rem; padding: 0.4rem 0.9rem; gap: 0.45rem; }
-.ftd-trainings .ftd-drop { font-size: 0.95rem; }
-
-/* Dashboard: ilerleme çubuğu karakter sayfasındaki renk değişkenlerini kullanır */
-.ftd {
-  --ft-gold: #d6b45f;
-  --ft-gold-dim: rgba(214, 180, 95, 0.35);
-  --ft-border: rgba(214, 180, 95, 0.28);
-}
-
-/* Dashboard / Trainings: dar ekranda tek satır (düğmeler ve isimler kırılmasın, gerekirse yatay kayar) */
-.ftd-trainings .ftd-btns { flex-wrap: nowrap; }
-.ftd-trainings .ftd-actions .ftd-btn { font-size: 0.85rem; padding: 0.35rem 0.65rem; gap: 0.35rem; }
-.ftd-trainings .ftd-table td { padding: 0.8rem 0.5rem; }
-.ftd-trainings .ftd-name img { width: 40px; height: 40px; }
-.ftd-trainings .ftd-name a, .ftd-trainings .ftd-drop { white-space: nowrap; }
-.ftd-trainings .ftd-progress { min-width: 220px; }
-.ftd-trainings .ftd-actions { width: 1%; white-space: nowrap; }
-
-.ftd-trainings .ftd-warn { display: block; margin-top: 0.15rem; color: #f0b27a; }
 
 /* Marifet seçici */
 .ftp { display: flex; flex-direction: column; gap: 0.6rem; flex: 1 1 auto; min-height: 0; }

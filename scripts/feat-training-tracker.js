@@ -95,6 +95,8 @@ Hooks.once("init", () => {
   game.settings.register(MODULE_ID, "hoursMigrated", { scope: "world", config: false, type: Boolean, default: false });
   // Marifet seçicinin listelediği compendium'lar; boş liste = hepsi. Seçicideki dişli düğmesinden yönetilir.
   game.settings.register(MODULE_ID, "pickerPacks", { scope: "world", config: false, type: Array, default: [] });
+  // Dashboard tablosunda gizlenen karakterlerin kimlikleri; yeni karakterler varsayılan olarak görünür.
+  game.settings.register(MODULE_ID, "hiddenActors", { scope: "world", config: false, type: Array, default: [], onChange: () => { if (dashboard?.rendered) refreshDashboard(); } });
   game.settings.register(MODULE_ID, "allowEpicBoon", { name: L("Allow Epic Boon training"), hint: L("Lets the GM link Epic Boons. They use the General goal."), scope: "world", config: false, type: Boolean, default: false });
   game.settings.register(MODULE_ID, "showToPlayers", {
     name: L("Show training tab to players"),
@@ -1157,9 +1159,61 @@ async function declineRequest(actor) {
 let dashboard = null;
 
 // Tüm karakterler (eğitimi başlamamış olanlar da "No feat" satırı olarak görünür).
+function playerCharacters() {
+  return game.actors.filter(a => a.type === "character");
+}
+
+function hiddenActorIds() {
+  return new Set(game.settings.get(MODULE_ID, "hiddenActors") ?? []);
+}
+
+function ownerNames(actor) {
+  return game.users.filter(u => !u.isGM && actor.testUserPermission(u, "OWNER")).map(u => u.name);
+}
+
+// GM: dashboard tablosunda hangi karakterlerin görüneceğini seçer.
+async function chooseVisibleActors() {
+  const hidden = hiddenActorIds();
+  const actors = playerCharacters().sort((a, b) => a.name.localeCompare(b.name));
+  const boxes = actors.map(actor => {
+    const owners = ownerNames(actor);
+    return `<label class="ftd-pick">
+      <input type="checkbox" name="actor" value="${actor.id}" data-owned="${owners.length ? 1 : 0}" ${hidden.has(actor.id) ? "" : "checked"}>
+      <img src="${actor.img}" alt="">
+      <span>${escapeHtml(actor.name)}</span>
+      <small>${owners.length ? escapeHtml(owners.join(", ")) : t("No player")}</small>
+    </label>`;
+  }).join("");
+  const content = `<div class="ftd-picks-tools">
+      <button type="button" data-pick="all">${t("All")}</button>
+      <button type="button" data-pick="owned">${t("Only player-owned")}</button>
+      <button type="button" data-pick="none">${t("None")}</button>
+    </div>
+    <div class="ftd-picks">${boxes}</div>`;
+  const chosen = await foundry.applications.api.DialogV2.prompt({
+    classes: ["ftd-dialog-picks"],
+    window: { title: t("Characters in the table") },
+    content,
+    ok: { icon: "fas fa-check", label: t("Save"), callback: (event, button) =>
+      [...button.form.querySelectorAll('input[name="actor"]')].filter(input => !input.checked).map(input => input.value) },
+    render: (event, dialog) => {
+      const root = dialog.element;
+      root.querySelectorAll("[data-pick]").forEach(btn => btn.addEventListener("click", () => {
+        root.querySelectorAll('input[name="actor"]').forEach(input => {
+          input.checked = btn.dataset.pick === "all" || (btn.dataset.pick === "owned" && input.dataset.owned === "1");
+        });
+      }));
+    },
+    rejectClose: false
+  });
+  if (!chosen) return;
+  await game.settings.set(MODULE_ID, "hiddenActors", chosen);
+}
+
 function trainingRows() {
-  return game.actors
-    .filter(a => a.type === "character")
+  const hidden = hiddenActorIds();
+  return playerCharacters()
+    .filter(a => !hidden.has(a.id))
     .map(actor => {
       const sessions = actor.getFlag(MODULE_ID, "sessions") ?? 0;
       const target = getTargetSessions(actor);
@@ -1191,22 +1245,29 @@ function statusChip(r) {
   return `<span class="ftd-chip">${t("Training")}</span>`;
 }
 
-function actionButton(act, icon, label, tip, { disabled = false, danger = false, primary = false } = {}) {
-  const cls = ["ftd-btn", danger ? "ftd-btn-danger" : "", primary ? "ftd-btn-primary" : ""].join(" ").trim();
-  return `<button type="button" data-act="${act}" data-tooltip="${tip}" class="${cls}" ${disabled ? "disabled" : ""}><i class="fas fa-${icon}"></i> ${label}</button>`;
+function actionButton(act, icon, label, tip, { disabled = false, danger = false, primary = false, iconOnly = false } = {}) {
+  const cls = ["ftd-btn", danger ? "ftd-btn-danger" : "", primary ? "ftd-btn-primary" : "", iconOnly ? "ftd-btn-icon" : ""].join(" ").trim();
+  const tooltip = iconOnly ? `${label}: ${tip}` : tip;
+  return `<button type="button" data-act="${act}" data-tooltip="${tooltip}" aria-label="${label}" class="${cls}" ${disabled ? "disabled" : ""}><i class="fas fa-${icon}"></i>${iconOnly ? "" : ` ${label}`}</button>`;
 }
 
 function dashboardHtml() {
   const rows = trainingRows();
-  if (!rows.length) return `<p class="ftd-empty">${t("No player characters found.")}</p>`;
+  const hiddenCount = playerCharacters().length - rows.length;
   const count = fn => rows.filter(fn).length;
+  const stat = (value, label) => `<span class="${value ? "" : "ftd-zero"}"><strong>${value}</strong> ${label}</span>`;
   const summary = `<div class="ftd-summary">
-    <span><strong>${count(r => r.linked && !r.completed)}</strong> ${t("training")}</span>
-    <span><strong>${count(r => r.ready)}</strong> ${t("at checkpoint")}</span>
-    <span><strong>${count(r => r.completed && !r.granted)}</strong> ${t("ready to grant")}</span>
-    <span><strong>${count(r => !r.linked)}</strong> ${t("without a feat")}</span>
-    <span><strong>${count(r => r.request)}</strong> ${t("requests")}</span>
+    ${stat(count(r => r.linked && !r.completed), t("training"))}
+    ${stat(count(r => r.ready), t("at checkpoint"))}
+    ${stat(count(r => r.completed && !r.granted), t("ready to grant"))}
+    ${stat(count(r => !r.linked), t("without a feat"))}
+    ${stat(count(r => r.request), t("requests"))}
+    <span class="ftd-summary-end">
+      ${hiddenCount ? `<small>${t("{count} hidden", { count: hiddenCount })}</small>` : ""}
+      <button type="button" data-act="visible" class="ftd-btn"><i class="fas fa-users"></i> ${t("Characters")}</button>
+    </span>
   </div>`;
+  if (!rows.length) return `${summary}<p class="ftd-empty">${hiddenCount ? t("Every character is hidden.") : t("No player characters found.")}</p>`;
   const body = rows.map(r => {
     const name = r.actor.getFlag(MODULE_ID, "trainingName") ?? DEFAULT_TRAINING_NAME;
     const category = r.actor.getFlag(MODULE_ID, "featCategory");
@@ -1222,23 +1283,25 @@ function dashboardHtml() {
       <td class="ftd-name"><img src="${r.actor.img}" alt=""><a data-act="sheet">${escapeHtml(r.actor.name)}</a></td>
       <td>${noFeat ? (r.request
         ? `${escapeHtml(r.request.name)} <small>${t("requested by {player}", { player: escapeHtml(game.users.get(r.request.userId)?.name ?? "?") })}</small>`
-        : `<em class="ftd-drop"><i class="fas fa-hand-pointer"></i> ${t("Drop a feat here")}</em>`)
+        : `<span class="ftd-drop">${t("Drop a feat here")}</span>`)
         : escapeHtml(name) + (category ? " <small>" + categoryLabel(category) + "</small>" : "")}</td>
       <td class="ftd-progress">${noFeat ? "—" : `
         <div class="ft-bar"><div class="ft-bar-fill" style="width: ${r.percent}%"></div>${renderCheckpointMarkers(r.sessions, r.cleared, r.target, r.count)}</div>
         <small>${t("{hours} / {goal} h", { hours: r.sessions, goal: r.target })} · ${r.percent}%</small>
-        ${r.ahead ? `<small class="ftd-warn" data-tooltip="${t("Passed checkpoints are saved ahead of the hours. Use Set hours and tick the recalculate option to repair.")}">⚠ ${t("checkpoints ahead of hours")}</small>` : ""}`}
+        ${r.ahead ? `<small class="ftd-warn" data-tooltip="${t("Passed checkpoints are saved ahead of the hours. Use Set hours and tick the recalculate option to repair.")}"><i class="fas fa-triangle-exclamation"></i> ${t("checkpoints ahead of hours")}</small>` : ""}`}
       </td>
       <td>${statusChip(r)}</td>
       <td class="ftd-actions"><div class="ftd-btns">
         ${grant}
         ${start}
-        ${actionButton("add", "plus", t("Add hours"), t("Add the hours the character trained"), { disabled: noFeat })}
-        ${actionButton("set", "pen-to-square", t("Set hours"), t("Write the total hours directly"), { disabled: noFeat })}
-        ${actionButton("goal", "bullseye", t("Goal"), t("Change the target hours"), { disabled: noFeat })}
-        ${actionButton("reset", "rotate-left", t("Reset"), t("Set the hours back to 0 (keeps the feat)"), { disabled: noFeat, danger: true })}
-        ${actionButton("unlink", "link-slash", t("Remove"), t("Remove this training completely (hours and feat)"), { disabled: noFeat, danger: true })}
-        ${r.undoItem ? actionButton("undo", "trash", t("Undo grant"), t("Delete the granted {feat} from the character", { feat: escapeHtml(r.undoItem.name) }), { danger: true }) : ""}
+        ${noFeat ? "" : actionButton("add", "plus", t("Add hours"), t("Add the hours the character trained"), { primary: !grant })}
+        ${noFeat ? "" : `<span class="ftd-btn-group">
+          ${actionButton("set", "pen-to-square", t("Set hours"), t("Write the total hours directly"), { iconOnly: true })}
+          ${actionButton("goal", "bullseye", t("Goal"), t("Change the target hours"), { iconOnly: true })}
+          ${actionButton("reset", "rotate-left", t("Reset"), t("Set the hours back to 0 (keeps the feat)"), { danger: true, iconOnly: true })}
+          ${actionButton("unlink", "link-slash", t("Remove"), t("Remove this training completely (hours and feat)"), { danger: true, iconOnly: true })}
+        </span>`}
+        ${r.undoItem ? actionButton("undo", "trash", t("Undo grant"), t("Delete the granted {feat} from the character", { feat: escapeHtml(r.undoItem.name) }), { danger: true, iconOnly: true }) : ""}
       </div></td>
     </tr>`;
   }).join("");
@@ -1262,6 +1325,7 @@ const DASHBOARD_ACTIONS = {
 };
 
 function wireDashboard(root) {
+  root.querySelector('[data-act="visible"]')?.addEventListener("click", chooseVisibleActors);
   root.querySelectorAll("tr[data-actor]").forEach(row => {
     const actor = game.actors.get(row.dataset.actor);
     row.querySelector('[data-act="sheet"]')?.addEventListener("click", () => actor.sheet.render(true));
