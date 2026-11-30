@@ -247,28 +247,20 @@ async function injectTrainingTab(sheet, html) {
     tab.classList.add("tab", "feat-training-tab");
     tab.dataset.tab = TAB_ID;
     tab.dataset.group = group;
-    tab.style.display = "none";
     contentParent.appendChild(tab);
   }
 
+  // Sekme değişimi sayfanın kendi changeTab'ı üzerinden yapılır: sayfa etkin sekmeyi bilmezse
+  // (tabGroups eski sekmede kalırsa) o sekmeye geri dönüşte hiçbir şey göstermez, ekran boş kalır.
   const activateTrainingTab = async () => {
-    nav.querySelectorAll("[data-tab]").forEach(btn => {
-      btn.classList.remove("active");
-      btn.setAttribute("aria-selected", "false");
-    });
-
-    contentParent.querySelectorAll(":scope > .tab").forEach(otherTab => {
-      if (otherTab === tab) return;
-      otherTab.classList.remove("active");
-      otherTab.style.display = "none";
-    });
-
-    button.classList.add("active");
-    button.setAttribute("aria-selected", "true");
-
-    tab.classList.add("active");
-    tab.style.display = "block";
-
+    try {
+      sheet.changeTab(TAB_ID, group, { updatePosition: false, force: true });
+    } catch (error) {
+      console.warn(`${MODULE_ID} | changeTab failed, switching manually`, error);
+      nav.querySelectorAll(`[data-group="${group}"][data-tab]`).forEach(btn => btn.classList.toggle("active", btn === button));
+      contentParent.querySelectorAll(`:scope > .tab[data-group="${group}"]`).forEach(section => section.classList.toggle("active", section === tab));
+      if (sheet.tabGroups) sheet.tabGroups[group] = TAB_ID;
+    }
     rememberTrainingTab(actor, true);
     await renderFeatTrainingTab(sheet, actor, tab);
   };
@@ -283,22 +275,8 @@ async function injectTrainingTab(sheet, html) {
     if (otherButton.dataset.featTrainingCloseBound === "true") return;
     otherButton.dataset.featTrainingCloseBound = "true";
 
-    otherButton.addEventListener("click", () => {
-      rememberTrainingTab(actor, false);
-
-      button.classList.remove("active");
-      button.setAttribute("aria-selected", "false");
-      tab.classList.remove("active");
-      tab.style.display = "none";
-
-      setTimeout(() => {
-        const activeTabId = otherButton.dataset.tab;
-        const activeTab =
-          contentParent.querySelector(`:scope > .tab[data-tab="${activeTabId}"]`) ||
-          contentParent.querySelector(`.tab[data-tab="${activeTabId}"]`);
-        if (activeTab) activeTab.style.display = "";
-      }, 0);
-    });
+    // Diğer sekmeye geçişi sayfa kendisi yapar; burada yalnızca eğitim sekmesi unutulur.
+    otherButton.addEventListener("click", () => rememberTrainingTab(actor, false));
   });
 
   await renderFeatTrainingTab(sheet, actor, tab);
