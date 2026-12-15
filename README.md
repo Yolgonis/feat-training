@@ -4,6 +4,8 @@ Feat Training Tracker is a Foundry VTT module for tracking downtime progress tow
 
 The module adds a graduation-cap tab to character sheets. A feat is linked to the character, the GM adds the hours trained during downtime, and the character rolls an ability check at each checkpoint until the feat is earned.
 
+![The GM dashboard](docs/screenshots/dashboard.png)
+
 ## Features
 
 - Adds a Feat Training tab to character and NPC sheets (NPC sheets: GM only).
@@ -14,6 +16,8 @@ The module adds a graduation-cap tab to character sheets. A feat is linked to th
 - **Failure and recovery:** a failed check drops progress to the previous checkpoint, and hours count double until the failed point is reached again. A natural 1 always fails and drops progress two checkpoints back. The tab shows the recovery state to GM and player.
 - **Completion:** passing the final check posts a chat message. The GM then grants the linked feat with Grant feat, through dnd5e's advancement flow (for example the feat's ability score increase). The training resets once the feat is on the character.
 - The tab stays open after sheet updates and re-renders.
+
+![The training tab at a checkpoint](docs/screenshots/sheet-tab.png)
 - Interface in English and Turkish.
 
 ## Feat picker
@@ -24,6 +28,8 @@ A character with no feat in training shows a **Choose a feat** button on the tra
 - The **GM** sees the request on the character's dashboard row: **Approve** starts the training (with the automatic goal for the feat's category), **Decline** removes the request. On a row without a request, **Choose feat** opens the same window and links the chosen feat directly. Drag and drop works as well.
 - While the tab is hidden from players (*Show training tab to players* off), players cannot open the picker.
 - **Sources:** the gear button in the picker lets the GM choose which compendiums are listed (world setting `pickerPacks`; empty means all, and it applies to players too). Use it to leave out the feat copies shipped by automation modules. Compendiums that share a name are shown with the name of the book they belong to.
+
+![The feat picker](docs/screenshots/feat-picker.png)
 
 ## GM dashboard
 
@@ -42,6 +48,10 @@ All GM management lives on one screen. Open it from the graduation-cap button un
 - **Grant feat:** the feat's advancement choices (for example +1 to an ability score) go to the character's connected player first; the window opens on the player's screen, and once they confirm, the feat is added and the training resets. If no owner is connected the GM makes the choices. **Shift-click** to make them yourself while the player is connected.
 - Click a character's name to open the sheet. The dashboard is live and refreshes when progress changes.
 
+![Add hours to group](docs/screenshots/group-hours.png)
+
+![A training's history](docs/screenshots/history.png)
+
 ## Settings
 
 Every rule is on the dashboard's **Settings** tab; the Foundry module settings window only has the button that opens the dashboard. Changes are saved as you make them and open character sheets refresh. **Reset to defaults** restores every rule. All of them are world settings and only the GM can change them.
@@ -51,6 +61,8 @@ Every rule is on the dashboard's **Settings** tab; the Foundry module settings w
 - **Checkpoints:** DC (15) and number of checkpoints (10). **DC 0** means no roll: checkpoints are passed automatically. **0 checkpoints** means there are none. In both cases a training that reaches its goal completes without a roll and **Grant feat** becomes available.
 - **Failure and recovery:** faster progress after a failed checkpoint on or off, the recovery multiplier (2), and how many checkpoints a natural 1 drops (2).
 - **Goals (hours):** Origin 480, Fighting Style 640, General 960; *Allow Epic Boon training* (off; when on, Epic Boons use the General goal).
+
+![The Settings tab](docs/screenshots/settings.png)
 
 ## API
 
