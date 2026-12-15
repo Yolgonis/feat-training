@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 (2026-12-16)
+
+First stable release. No functional changes since 0.12.1. From here on the API under `game.modules.get("feat-training").api`, the `featTraining.*` hooks and the data stored on characters stay compatible within 1.x.
+
 ## 0.12.1 (2026-12-16)
 
 - Supported versions: Foundry VTT 13.000 to 14.999, dnd5e 5.0.0 to 6.99.99.
