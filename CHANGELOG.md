@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1 (2026-12-16)
+
+- Supported versions: Foundry VTT 13.000 to 14.999, dnd5e 5.0.0 to 6.99.99.
+
 ## 0.12.0 (2026-12-15)
 
 - Stable API for macros and other modules: `getTraining`, `startTraining`, `addHours`, `setHours`, `undoLastChange`, `removeTraining`, `grantFeat`.

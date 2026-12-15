@@ -105,7 +105,7 @@ Then enable Feat Training Tracker in the world's Manage Modules screen.
 ## Compatibility
 
 - Foundry VTT 13 and 14 (verified on 14)
-- dnd5e 5.3 or later (verified on 6.1)
+- dnd5e 5.0 to 6.x (verified on 6.1)
 
 ## Translating
 
