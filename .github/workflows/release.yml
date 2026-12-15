@@ -16,7 +16,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      INCLUDE: "module.json README.md LICENSE scripts styles"
+      INCLUDE: "module.json README.md CHANGELOG.md LICENSE scripts styles"
       EXCLUDE: ""
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,42 @@
+# Changelog
+
+## Unreleased
+
+- README rewritten in English; this changelog added.
+- `module.json` declares the supported dnd5e versions and links the readme and changelog.
+
+## 0.9.2 (2026-12-01)
+
+- Fixed a light input style that leaked into every Foundry window.
+
+## 0.9.1 (2026-12-01)
+
+- Fixed the blank character sheet after switching from the training tab to another tab.
+
+## 0.9.0 (2026-12-01)
+
+- Dashboard: the **Characters** button chooses which characters are listed.
+- Simplified dashboard layout.
+
+## 0.8.4 (2026-11-27)
+
+- Default goals are now Origin 480, Fighting Style 640 and General 960 hours.
+
+## 0.8.3 (2026-11-21)
+
+- First public release (MIT).
+- The panel's root CSS class no longer leaks outside the module (it darkened the "ft" labels on chat cards).
+- Foundry VTT 14 support.
+
+## Before 0.8
+
+Development builds, numbered 2.x and 3.x at the time and never published:
+
+- Feat picker with search, category and source filters; player requests with GM approval.
+- Language setting with a Turkish translation.
+- GM dashboard with every control and rule in one place; Remove and Undo grant.
+- Grant feat sends the advancement choices to the connected player.
+- Progress tracked in hours instead of sessions (old records are converted once, 1 session = 4 hours).
+- Configurable rules: DC, checkpoint count, goals, recovery, natural 1, Epic Boons; DC 0 or 0 checkpoints for training without rolls.
+- Option to hide the training tab from players.
+- Automatic goal from the feat's category, automatic main ability from the class, recovery after a failed checkpoint.

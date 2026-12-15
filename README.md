@@ -1,57 +1,54 @@
 # Feat Training Tracker
 
-Feat Training Tracker is a Foundry VTT module for tracking downtime progress toward earning feats. It is designed for use with the Foundry VTT `dnd5e` system and keeps feat training progress visible directly on actor sheets.
+Feat Training Tracker is a Foundry VTT module for tracking downtime progress toward earning feats. It is built for the `dnd5e` system and keeps training progress visible on the character sheet.
 
-The module adds a graduation-cap tab to character sheets. The GM links a feat, adds the hours trained during downtime, and the character rolls a checkpoint ability check at each checkpoint until the feat is earned.
+The module adds a graduation-cap tab to character sheets. A feat is linked to the character, the GM adds the hours trained during downtime, and the character rolls an ability check at each checkpoint until the feat is earned.
 
 ## Features
 
 - Adds a Feat Training tab to character and NPC sheets (NPC sheets: GM only).
-- **Progress is tracked in hours**, so sessions of any length (2, 5 or 8 hours) count correctly. Add Hours takes the hours trained; Set Hours writes the total directly (checkpoints below the new value count as passed, a value exactly on a checkpoint still requires its check).
-- Drag a feat onto the tab to start training (the feat is not added to the character). The goal comes from the feat's category: Origin 480, Fighting Style 640, General 960 hours. Epic Boons are not trainable unless allowed in the settings. The GM can set a manual goal (Set Goal) or switch back to the automatic one; a manual goal on training in progress is kept when a feat is linked.
+- **Progress is tracked in hours**, so sessions of any length (2, 5 or 8 hours) count correctly. Add hours takes the hours trained; Set hours writes the total directly (checkpoints below the new value count as passed, a value exactly on a checkpoint still requires its check).
+- Drag a feat onto the tab to start training (the feat is not added to the character). The goal comes from the feat's category: Origin 480, Fighting Style 640, General 960 hours. Epic Boons are not trainable unless allowed in the settings. The GM can set a manual goal or switch back to the automatic one; a manual goal on training in progress is kept when a feat is linked.
 - The goal is split into 10 checkpoints; the last one sits at 100%. Checkpoints cannot be skipped: added hours stop at the next checkpoint until its check is passed. Passed checkpoints survive corrections; only Reset clears them.
 - Checkpoint checks are real dnd5e ability checks (advantage, exhaustion and bonuses apply) against DC 15. The ability is picked automatically from the character's class (primary ability of the highest-level class, the higher score if there are several; without a class, the highest score).
 - **Failure and recovery:** a failed check drops progress to the previous checkpoint, and hours count double until the failed point is reached again. A natural 1 always fails and drops progress two checkpoints back. The tab shows the recovery state to GM and player.
-- **Completion:** passing the final check posts a chat message. The GM then grants the linked feat with Grant Feat, through dnd5e's advancement flow (e.g. the feat's ability score increase). The training resets once the feat is on the character.
+- **Completion:** passing the final check posts a chat message. The GM then grants the linked feat with Grant feat, through dnd5e's advancement flow (for example the feat's ability score increase). The training resets once the feat is on the character.
 - The tab stays open after sheet updates and re-renders.
+- Interface in English and Turkish.
 
 ## Feat picker
 
-Eğitimde feat'i olmayan karakterin eğitim sekmesinde **Choose a feat** düğmesi çıkar. Düğme, kullanıcının görebildiği bütün Item compendium'larındaki feat'leri listeleyen bir pencere açar: ada göre arama, kategori ve kaynak (paket) süzgeçleri; ada tıklamak feat'in sayfasını açar. Karakterin zaten sahip olduğu, tekrarlanamayan feat'ler "Already known" olarak kapalıdır; Epic Boon'lar yalnızca *Allow Epic Boon training* açıkken listelenir.
+A character with no feat in training shows a **Choose a feat** button on the training tab. It opens a window listing the feats in every Item compendium the user can see, with a name search and category and source (compendium) filters; clicking a name opens the feat's sheet. Non-repeatable feats the character already has are disabled as "Already known". Epic Boons are listed only while *Allow Epic Boon training* is on.
 
-- **Oyuncu** bir feat için **Request** der: karakterde bir istek kaydı oluşur (`flags.feat-training.request`), aktif GM'e bildirim gider ve sekmede "Feat requested" şeridi çıkar (oyuncu **Cancel request** ile geri alabilir).
-- **GM** gösterge panelinde isteği satırın başında görür: **Approve** eğitimi başlatır (kategoriye göre otomatik hedefle), **Decline** isteği siler. İsteği olmayan satırda **Choose feat** aynı pencereyi açar ve GM'in seçtiği feat doğrudan bağlanır. Sürükle-bırak eskisi gibi çalışır.
-- Sekme oyunculardan gizliyken (*Show training tab to players* kapalı) oyuncular seçiciyi göremez.
-- **Kaynaklar:** GM seçicideki dişli düğmesiyle hangi compendium'ların listeleneceğini seçer (dünya ayarı `pickerPacks`; boş = hepsi, oyuncular için de geçerli). Otomasyon modüllerinin feat kopyalarını (ör. CPR Feats, MidiQOL Sample Items) ayıklamak için kullanılır. Aynı adlı paketler ait oldukları kitabın adıyla gösterilir.
+- A **player** clicks **Request**: the request is stored on the character (`flags.feat-training.request`), the active GM is notified and the tab shows a "Feat requested" banner. The player can take it back with **Cancel request**.
+- The **GM** sees the request on the character's dashboard row: **Approve** starts the training (with the automatic goal for the feat's category), **Decline** removes the request. On a row without a request, **Choose feat** opens the same window and links the chosen feat directly. Drag and drop works as well.
+- While the tab is hidden from players (*Show training tab to players* off), players cannot open the picker.
+- **Sources:** the gear button in the picker lets the GM choose which compendiums are listed (world setting `pickerPacks`; empty means all, and it applies to players too). Use it to leave out the feat copies shipped by automation modules. Compendiums that share a name are shown with the name of the book they belong to.
 
 ## GM dashboard
 
-GM yönetiminin tamamı tek ekranda: sahne kontrollerinde Token araçları altındaki mezuniyet şapkası düğmesinden (ya da `game.modules.get('feat-training').api.openDashboard()`, ya da Foundry modül ayarlarındaki **Open dashboard** düğmesinden) açılır. Karakter sayfasında GM için yalnızca **Open dashboard** düğmesi kalır.
+All GM management lives on one screen. Open it from the graduation-cap button under Token controls, from the **Open dashboard** button in the module settings, or with `game.modules.get("feat-training").api.openDashboard()`. On the character sheet the GM only has an **Open dashboard** button.
 
-**Trainings** sekmesi:
-- Her oyuncu karakteri bir satırdır (eğitimi olmayanlar da). Satırda feat, ilerleme çubuğu (checkpoint işaretleriyle), saat ve durum (Training, Checkpoint, Recovery, Complete, Feat granted, No feat) bulunur.
-- Yanlış giden bir şeyi geri almak için: **Remove** eğitimi tamamen kaldırır (saat, hedef ve feat bağı; karaktere zaten verilmiş feat'e dokunmaz). Feat verildikten sonra satırda **Undo grant** düğmesi çıkar: verilen feat'i karakterden siler (dnd5e'nin silme penceresiyle, feat'in advancement'ı için geri alma akışı devreye girebilir). Düğme feat karakterde durduğu sürece görünür.`n- İlerleme kaydı bozulduysa (geçilen checkpoint'ler saatin ilerisinde görünüyorsa) satırda "checkpoints ahead of hours" uyarısı çıkar; **Set hours**'ta açılan onay kutusu geçilen checkpoint'leri saate göre yeniden hesaplar.`n- Yazılı düğmeler: **Add hours** (eğitilen saati ekle), **Set hours** (toplamı doğrudan yaz), **Goal** (hedefi değiştir), **Reset** (eğitimi sıfırla) ve eğitim tamamlandıysa vurgulu **Grant feat**.
-- Bir feat'i satırın üstüne sürükleyip bırakarak eğitimi başlatırsın.
-- Üstte özet satırı: eğitimde, checkpoint'te, verilmeye hazır ve feat'siz karakter sayıları. Checkpoint bekleyen ve verilmeye hazır satırlar renkle öne çıkar.
-- **Grant feat:** feat'in advancement seçimi (ör. +1 yetenek puanı) önce karakterin bağlı oyuncusuna gider; pencere oyuncunun ekranında açılır ve oyuncu seçip onaylayınca feat eklenir, eğitim sıfırlanır. Oyuncu bağlı değilse seçimi GM yapar. Oyuncu bağlıyken seçimi kendin yapmak istersen **Shift ile tıkla**.
-- Karakter adına tıklayınca sayfası açılır. Pano canlıdır: ilerleme değişince kendiliğinden yenilenir.
+**Trainings** tab:
 
-**Settings** sekmesi: aşağıdaki bölüme bakın.
+- Every player character is a row, including those without a training. A row shows the feat, a progress bar with checkpoint markers, the hours and the status (Training, Checkpoint, Recovery, Complete, Feat granted, No feat). **Characters** chooses which characters are listed.
+- **Add hours** adds the hours trained, **Set hours** writes the total directly, **Goal** changes the target, **Reset** sets the hours back to 0, and a completed training shows a highlighted **Grant feat**.
+- To fix a mistake: **Remove** deletes the training completely (hours, goal and feat link; a feat already granted stays on the character). After a feat is granted the row shows **Undo grant**, which deletes the granted feat from the character through dnd5e's own delete dialog. The button stays for as long as the feat is on the character.
+- If the saved progress is inconsistent (passed checkpoints ahead of the hours), the row shows a "checkpoints ahead of hours" warning; a checkbox in **Set hours** recalculates the passed checkpoints from the hours.
+- Drop a feat on a row to start that character's training.
+- A summary line counts the characters in training, at a checkpoint, ready to be granted, without a feat, and with a request. Rows waiting on a checkpoint or a grant are highlighted.
+- **Grant feat:** the feat's advancement choices (for example +1 to an ability score) go to the character's connected player first; the window opens on the player's screen, and once they confirm, the feat is added and the training resets. If no owner is connected the GM makes the choices. **Shift-click** to make them yourself while the player is connected.
+- Click a character's name to open the sheet. The dashboard is live and refreshes when progress changes.
+
 ## Settings
 
-Tüm kurallar dashboard'ın **Settings** sekmesinde yönetilir (Foundry'nin modül ayarları penceresinde görünmezler; orada yalnızca dashboard'u açan bir düğme vardır). Değişiklikler yazıldığı anda kaydedilir ve açık karakter sayfaları yenilenir. **Reset to defaults** her kuralı varsayılana döndürür. Hepsi dünya ayarıdır, yalnızca GM değiştirir.
+Every rule is on the dashboard's **Settings** tab; the Foundry module settings window only has the button that opens the dashboard. Changes are saved as you make them and open character sheets refresh. **Reset to defaults** restores every rule. All of them are world settings and only the GM can change them.
 
-- **Language:** arayüz, bildirimler ve sohbet mesajlarının dili: *Automatic* (her kullanıcının Foundry dili), *English* ya da *Türkçe*. Değişince dashboard yeniden açılır. Çeviriler `scripts/lang-<dil>.js` dosyalarındadır; koddaki İngilizce metin anahtardır, sözlükte olmayan metin İngilizce kalır. Yeni dil eklemek için dosyayı kopyala, `module.json`'daki `scripts` listesine ana betikten önce ekle ve ana betikteki `LANGUAGE_NAMES`'e adını yaz; `node --test "tests/*.test.cjs"` eksik ve fazla çevirileri gösterir. Türkçe terimler: D&D terimleri `vaelora-ceviri/SOZLUK.md` ile aynıdır (Feat = Marifet, DC = ZS, ability check = yetenek kontrolü, feat kategorileri Köken / Savaş Stili / Genel / Destansı Lütuf); genel kelimeler Tureng'den alındı (checkpoint = kontrol noktası, dashboard = gösterge paneli, GM = Oyun Yöneticisi (OY), recovery = toparlanma).
-- **Visibility:** *Show training tab to players* (varsayılan açık). Kapalıyken oyuncular sekmeyi görmez; karakter bir checkpoint'e geldiğinde yalnızca Roll düğmeli sade bir sekme çıkar ve zardan sonra kaybolur.
-- **Checkpoints:** DC (15) ve checkpoint sayısı (10). **DC 0** = zar atılmaz, checkpoint'ler otomatik geçilir; **checkpoint sayısı 0** = checkpoint yok. İkisinde de hedefe ulaşan eğitim zarsız tamamlanır ve **Grant feat** hazır olur.
-- **Failure and recovery:** başarısız checkpoint sonrası çift ilerleme açık/kapalı, telafi çarpanı (2) ve doğal 1'de kaç checkpoint geri düşüleceği (2).
-- **Goals (hours):** Origin 480, Fighting Style 640, General 960 saat; *Allow Epic Boon training* (kapalı, açılırsa General hedefini kullanır).
-
-## Usage
-
-Open a character sheet and select the graduation-cap tab. The GM manages everything from the dashboard (Add hours, Set hours, Goal, Reset, Grant feat and every rule). Checkpoint checks, failures, recovery, the main ability and the checkpoint layout are handled automatically.
-
-Training saved in sessions by versions before 3.0.0 is converted once (1 session = 4 hours) when the GM first loads the world.
+- **Language:** language of the interface, notifications and chat messages: *Automatic* (each user's Foundry language), *English* or *Türkçe*.
+- **Visibility:** *Show training tab to players* (on by default). While off, players do not see the tab; when their character reaches a checkpoint a minimal tab with only the Roll button appears and goes away after the roll.
+- **Checkpoints:** DC (15) and number of checkpoints (10). **DC 0** means no roll: checkpoints are passed automatically. **0 checkpoints** means there are none. In both cases a training that reaches its goal completes without a roll and **Grant feat** becomes available.
+- **Failure and recovery:** faster progress after a failed checkpoint on or off, the recovery multiplier (2), and how many checkpoints a natural 1 drops (2).
+- **Goals (hours):** Origin 480, Fighting Style 640, General 960; *Allow Epic Boon training* (off; when on, Epic Boons use the General goal).
 
 ## Installation
 
@@ -61,20 +58,23 @@ In Foundry, open **Add-on Modules → Install Module** and paste this into **Man
 https://github.com/Yolgonis/feat-training/releases/latest/download/module.json
 ```
 
-Then enable Feat Training Tracker from the world's Manage Modules screen.
+Then enable Feat Training Tracker in the world's Manage Modules screen.
 
 ## Compatibility
 
-- Foundry VTT: v13
-- System: dnd5e
+- Foundry VTT 13 and 14 (verified on 14)
+- dnd5e 5.3 or later (verified on 6.1)
+
+## Translating
+
+Translations live in `scripts/lang-<code>.js`. The English text in the code is the key; a text missing from a dictionary stays in English. To add a language, copy `scripts/lang-tr.js`, list the new file in `module.json` under `scripts` before the main script, and add its name to `LANGUAGE_NAMES` in the main script. `node --test "tests/*.test.cjs"` reports missing and leftover translations.
 
 ## Disclaimer
 
-Feat Training Tracker is an independent module by yolgonis. It is not affiliated with, endorsed by, sponsored by, or approved by Foundry Gaming LLC, Wizards of the Coast LLC, Hasbro, or Dungeons & Dragons.
+Feat Training Tracker is an independent module by Yolgonis. It is not affiliated with, endorsed by, sponsored by, or approved by Foundry Gaming LLC, Wizards of the Coast LLC, Hasbro, or Dungeons & Dragons.
 
 Foundry Virtual Tabletop and Foundry VTT are trademarks of Foundry Gaming LLC. Dungeons & Dragons and D&D are trademarks of Wizards of the Coast LLC. All trademarks are the property of their respective owners.
 
 ## License
 
 MIT. See `LICENSE`. Issues and pull requests are welcome.
-
