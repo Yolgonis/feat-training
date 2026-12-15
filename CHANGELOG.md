@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.9.2 (2026-12-15)
 
 - README rewritten in English; this changelog added.
 - `module.json` declares the supported dnd5e versions and links the readme and changelog.
-
-## 0.9.2 (2026-12-01)
-
 - Fixed a light input style that leaked into every Foundry window.
 
 ## 0.9.1 (2026-12-01)
