@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 (2026-12-15)
+
+- Stable API for macros and other modules: `getTraining`, `startTraining`, `addHours`, `setHours`, `undoLastChange`, `removeTraining`, `grantFeat`.
+- Hooks `featTraining.progress` and `featTraining.completed`.
+
 ## 0.11.0 (2026-12-15)
 
 - Dashboard: **History** lists a training's last 30 progress changes and can undo the newest one.

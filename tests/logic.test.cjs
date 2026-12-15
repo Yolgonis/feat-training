@@ -9,7 +9,7 @@ const vm = require("node:vm");
 const MODULE_ID = "feat-training";
 const EXPORTS = [
   "getCheckpointSessions", "getProgressGain", "isNaturalOne", "getTargetSessions", "isTrainingComplete",
-  "isAtCheckpoint", "getStoredCleared", "addHours", "setSessions", "rollCheckpointAbilityCheck", "resetTraining", "addHoursToGroup", "getHistory", "undoLastChange", "historyLine"
+  "isAtCheckpoint", "getStoredCleared", "addHours", "setSessions", "rollCheckpointAbilityCheck", "resetTraining", "addHoursToGroup", "getHistory", "undoLastChange", "historyLine", "API"
 ];
 const file = path.join(__dirname, "..", "scripts", "feat-training-tracker.js");
 const source = fs.readFileSync(file, "utf8");
@@ -26,10 +26,12 @@ const DEFAULTS = {
 
 function load(settings = {}) {
   const values = { ...DEFAULTS, ...settings };
-  const messages = { info: [], warn: [], chat: [] };
+  const messages = { info: [], warn: [], chat: [], hooks: [] };
   const sandbox = {
     console,
-    Hooks: { once() {}, on() {} },
+    Hooks: { once() {}, on() {}, callAll: (name, ...args) => messages.hooks.push([name, ...args]) },
+    Actor: FakeActor,
+    fromUuidSync: () => null,
     game: { settings: { get: (id, key) => values[key] }, i18n: { lang: "en" }, user: { id: "gm", isGM: true } },
     foundry: { applications: { api: { ApplicationV2: class {}, DialogV2: class { static prompt = async options => sandbox.promptAnswer?.(options) ?? null; } } } },
     ui: { notifications: { info: m => messages.info.push(m), warn: m => messages.warn.push(m) } },
@@ -41,10 +43,11 @@ function load(settings = {}) {
   return { ft: sandbox.__ft, messages, values, sandbox };
 }
 
+class FakeActor {}
 let actorCount = 0;
 function makeActor(flags = {}) {
   const data = { ...flags };
-  return {
+  return Object.assign(new FakeActor(), {
     name: "Tester",
     id: `actor${++actorCount}`,
     type: "character",
@@ -65,7 +68,7 @@ function makeActor(flags = {}) {
       const { success, die } = this.nextRoll;
       return [{ isSuccess: success, d20: { results: [{ result: die, active: true }] } }];
     }
-  };
+  });
 }
 
 // An Origin feat: 480 hours, checkpoints every 48.
@@ -326,4 +329,58 @@ test("history keeps the last 30 changes and ends with the training", async () =>
   assert.equal(ft.getHistory(actor)[0].before.hours, 5);
   await ft.resetTraining(actor);
   assert.deepEqual([...ft.getHistory(actor)], []);
+});
+
+test("the public API is the documented one", () => {
+  const { ft } = load();
+  const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
+  const section = readme.slice(readme.indexOf("## API"), readme.indexOf("## Installation"));
+  const documented = [...section.matchAll(/^\| `(\w+)\(/gm)].map(match => match[1]).sort();
+  assert.deepEqual(Object.keys(ft.API).sort(), documented);
+  assert.deepEqual(documented, ["addHours", "getTraining", "grantFeat", "openDashboard", "openFeatPicker", "removeTraining",
+    "setHours", "startTraining", "undoLastChange"]);
+});
+
+test("API: reading, adding, setting and undoing", async () => {
+  const { ft, sandbox, messages } = load();
+  const actor = origin({ featUuid: "Compendium.x.Item.y", trainingName: "Alert" });
+  const plain = makeActor({});
+  sandbox.game.actors = { get: id => [actor, plain].find(a => a.id === id) };
+  const { API } = ft;
+  const view = value => JSON.parse(JSON.stringify(value));
+
+  assert.deepEqual(view(API.getTraining(plain)).feat, null);
+  let state = view(API.getTraining(actor.id));
+  assert.deepEqual(state.feat, { uuid: "Compendium.x.Item.y", name: "Alert", category: "origin" });
+  assert.deepEqual([state.hours, state.goal, state.percent, state.checkpointDue, state.complete], [0, 480, 0, false, false]);
+  assert.equal(state.checkpoints.length, 10);
+
+  state = view(await API.addHours(actor, 60));
+  assert.deepEqual([state.hours, state.checkpointDue, state.passedCheckpoint], [48, true, 0]);
+  assert.equal(state.history.length, 1);
+  assert.equal(messages.hooks[0][0], "featTraining.progress");
+  assert.equal(messages.hooks[0][1], actor);
+  assert.equal(messages.hooks[0][2].type, "add");
+
+  state = view(await API.setHours(actor, 100));
+  assert.deepEqual([state.hours, state.passedCheckpoint, state.checkpointDue], [100, 96, false]);
+  state = view(await API.setHours(actor, 20, { recalculate: true }));
+  assert.deepEqual([state.hours, state.passedCheckpoint], [20, 0]);
+
+  assert.equal(await API.undoLastChange(actor), true);
+  assert.equal(API.getTraining(actor).hours, 100);
+
+  await assert.rejects(() => API.addHours(plain, 4), /has no training/);
+  await assert.rejects(() => API.addHours(actor, 0), /hours must be/);
+  assert.throws(() => API.getTraining("missing"), /actor not found/);
+  assert.throws(() => API.grantFeat(actor), /has not completed/);
+
+  await API.setHours(actor, 480);
+  await roll(ft, actor, { success: true, die: 15 });
+  assert.equal(API.getTraining(actor).complete, true);
+  assert.equal(messages.hooks.filter(([name]) => name === "featTraining.completed").length, 1);
+
+  await API.removeTraining(actor);
+  assert.equal(API.getTraining(actor).feat, null);
+  assert.equal(API.getTraining(actor).hours, 0);
 });

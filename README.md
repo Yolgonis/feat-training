@@ -27,7 +27,7 @@ A character with no feat in training shows a **Choose a feat** button on the tra
 
 ## GM dashboard
 
-All GM management lives on one screen. Open it from the graduation-cap button under Token controls, from the **Open dashboard** button in the module settings, or with `game.modules.get("feat-training").api.openDashboard()`. On the character sheet the GM only has an **Open dashboard** button.
+All GM management lives on one screen. Open it from the graduation-cap button under Token controls, from the **Open dashboard** button in the module settings, or from a macro (see API). On the character sheet the GM only has an **Open dashboard** button.
 
 **Trainings** tab:
 
@@ -51,6 +51,34 @@ Every rule is on the dashboard's **Settings** tab; the Foundry module settings w
 - **Checkpoints:** DC (15) and number of checkpoints (10). **DC 0** means no roll: checkpoints are passed automatically. **0 checkpoints** means there are none. In both cases a training that reaches its goal completes without a roll and **Grant feat** becomes available.
 - **Failure and recovery:** faster progress after a failed checkpoint on or off, the recovery multiplier (2), and how many checkpoints a natural 1 drops (2).
 - **Goals (hours):** Origin 480, Fighting Style 640, General 960; *Allow Epic Boon training* (off; when on, Epic Boons use the General goal).
+
+## API
+
+For macros and other modules, under `game.modules.get("feat-training").api`. These names are stable. A character can be passed as an Actor, an actor id or a UUID. The functions that change progress follow the same rules as the dashboard (checkpoints, recovery, history) and need permission to update the actor.
+
+| Function | What it does |
+|---|---|
+| `openDashboard()` | Opens the GM dashboard. |
+| `openFeatPicker(actor)` | Opens the feat picker for a character. |
+| `getTraining(actor)` | Returns a snapshot: `feat` (`uuid`, `name`, `category`, or `null` without a training), `hours`, `goal`, `percent`, `checkpoints`, `passedCheckpoint`, `checkpointDue`, `recoveryUntil`, `complete`, `granted`, `request`, `history`. |
+| `startTraining(actor, feat)` | Links a feat (Item or UUID) and starts its training. Resolves to `true` when it started. |
+| `addHours(actor, hours)` | Adds trained hours; resolves to the new snapshot. Hours stop at a checkpoint that still needs its check. |
+| `setHours(actor, hours, { recalculate })` | Writes the total hours; `recalculate: true` recalculates the passed checkpoints from them. Resolves to the new snapshot. |
+| `undoLastChange(actor)` | Undoes the newest history entry. Resolves to `false` when there is none. |
+| `removeTraining(actor)` | Removes the training without asking. A feat already granted stays. |
+| `grantFeat(actor, { here, force })` | Grants the feat of a completed training, like **Grant feat**. `here: true` opens the choices on this client; `force: true` grants before the training is complete. |
+
+Hooks, called on the client that made the change:
+
+- `featTraining.progress` `(actor, entry)`: progress changed. `entry` is the history record: `type` (`add`, `set`, `pass`, `fail`, `nat1`, `reset`), `before` and `after` (`hours`, `cleared`, `recovery`), `user`, `time`, and `amount` for `add`.
+- `featTraining.completed` `(actor)`: the final checkpoint was passed, or the goal was reached in a game without checkpoint rolls.
+
+```js
+const api = game.modules.get("feat-training").api;
+for (const token of canvas.tokens.controlled) {
+  if (api.getTraining(token.actor).feat) await api.addHours(token.actor, 8);
+}
+```
 
 ## Installation
 

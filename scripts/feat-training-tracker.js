@@ -589,6 +589,7 @@ async function recordHistory(actor, type, before, extra = {}) {
   if (before.hours === after.hours && before.cleared === after.cleared && before.recovery === after.recovery) return;
   const entry = { time: Date.now(), user: game.user?.id ?? null, type, before, after, ...extra };
   await actor.update({ [`flags.${MODULE_ID}.history`]: [...getHistory(actor), entry].slice(-HISTORY_LIMIT) });
+  Hooks.callAll("featTraining.progress", actor, entry);
 }
 
 // Son kaydı geri alır: saat, geçilen checkpoint ve telafi sınırı kayıttan önceki hâline döner.
@@ -681,6 +682,7 @@ async function askSessionAmount(title, defaultValue = 1, { min = 1, label = t("H
 // Eğitim tamamlandı: sohbete duyurur. Feat otomatik verilmez; GM sekmedeki
 // "Grant Feat" düğmesiyle verir.
 async function completeTraining(actor) {
+  Hooks.callAll("featTraining.completed", actor);
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: t("<b>{actor}</b> completed training: <b>{feat}</b>.", {
@@ -986,6 +988,16 @@ async function setHoursDialog(actor) {
   const stored = getStoredCleared(actor, current, targetSessions, checkpointCount);
   const answer = await askHoursWithRepair(current, stored > current);
   if (!answer) return;
+  await setHours(actor, answer.value, { recalculate: answer.repair });
+}
+
+// recalculate: geçilen checkpoint'ler yazılan saate göre yeniden hesaplanır (saatin ilerisindekiler unutulur).
+async function setHours(actor, value, { recalculate = false } = {}) {
+  const targetSessions = getTargetSessions(actor);
+  const checkpointCount = normalizeCheckpointCount(actor.getFlag(MODULE_ID, "checkpointCount") ?? getDefaultCheckpointCount());
+  const current = actor.getFlag(MODULE_ID, "sessions") ?? 0;
+  const stored = getStoredCleared(actor, current, targetSessions, checkpointCount);
+  const answer = { value: Math.max(0, Math.floor(value)), repair: recalculate };
 
   const next = Math.min(answer.value, targetSessions);
   // Onay kutusu işaretliyse, saatin ilerisinde "geçilmiş" görünen checkpoint'ler unutulur ve saate kadar
@@ -1634,9 +1646,76 @@ Hooks.on("getSceneControlButtons", controls => {
 });
 
 Hooks.once("ready", () => {
-  game.modules.get(MODULE_ID).api = { openDashboard, openFeatPicker };
+  game.modules.get(MODULE_ID).api = API;
   game.socket.on(SOCKET_NAME, onGrantRequest);
 });
+
+// ---------------- Makro ve modül API'si ----------------
+// game.modules.get("feat-training").api altındaki adlar kalıcıdır (README'de belgeli, test zorlar).
+// Karakter; Actor belgesi, kimliği ya da UUID'si olarak verilebilir.
+function resolveActor(ref) {
+  const actor = ref instanceof Actor ? ref : game.actors.get(ref) ?? (typeof ref === "string" && ref.includes(".") ? fromUuidSync(ref) : null);
+  if (!(actor instanceof Actor)) throw new Error(`${MODULE_ID} | actor not found: ${ref}`);
+  return actor;
+}
+
+// Eğitimin salt okunur özeti; karakterde eğitim yoksa feat null gelir.
+function getTraining(ref) {
+  const actor = resolveActor(ref);
+  const hours = actor.getFlag(MODULE_ID, "sessions") ?? 0;
+  const goal = getTargetSessions(actor);
+  const count = normalizeCheckpointCount(actor.getFlag(MODULE_ID, "checkpointCount") ?? getDefaultCheckpointCount());
+  const passed = getClearedCheckpoint(actor, hours, goal, count);
+  const uuid = actor.getFlag(MODULE_ID, "featUuid") ?? null;
+  return {
+    feat: uuid ? { uuid, name: actor.getFlag(MODULE_ID, "trainingName") ?? null, category: actor.getFlag(MODULE_ID, "featCategory") ?? null } : null,
+    hours,
+    goal,
+    percent: Math.min(100, Math.round((hours / goal) * 100)),
+    checkpoints: getCheckpointSessions(goal, count),
+    passedCheckpoint: passed,
+    checkpointDue: Boolean(uuid) && isAtCheckpoint(hours, goal, count, passed),
+    recoveryUntil: getRecoveryUntil(actor, hours),
+    complete: Boolean(uuid) && isTrainingComplete(actor, hours, goal, count),
+    granted: Boolean(uuid) && hasLinkedFeat(actor),
+    request: actor.getFlag(MODULE_ID, "request") ?? null,
+    history: getHistory(actor).map(entry => ({ ...entry, before: { ...entry.before }, after: { ...entry.after } }))
+  };
+}
+
+function requireTraining(actor) {
+  if (!actor.getFlag(MODULE_ID, "featUuid")) throw new Error(`${MODULE_ID} | ${actor.name} has no training`);
+  return actor;
+}
+
+const API = {
+  openDashboard,
+  openFeatPicker: ref => openFeatPicker(resolveActor(ref)),
+  getTraining,
+  // feat: Item belgesi ya da UUID'si. Başladıysa true döner.
+  startTraining: async (ref, feat) => linkFeat(resolveActor(ref), typeof feat === "string" ? await fromUuid(feat) : feat),
+  addHours: async (ref, hours) => {
+    const actor = requireTraining(resolveActor(ref));
+    if (!Number.isFinite(hours) || hours < 1) throw new Error(`${MODULE_ID} | hours must be 1 or more`);
+    await addHours(actor, Math.floor(hours));
+    return getTraining(actor);
+  },
+  setHours: async (ref, hours, options) => {
+    const actor = requireTraining(resolveActor(ref));
+    if (!Number.isFinite(hours) || hours < 0) throw new Error(`${MODULE_ID} | hours must be 0 or more`);
+    await setHours(actor, hours, options);
+    return getTraining(actor);
+  },
+  undoLastChange: ref => undoLastChange(resolveActor(ref)),
+  // Onay sormadan kaldırır; karaktere verilmiş feat'e dokunmaz.
+  removeTraining: ref => resetTraining(resolveActor(ref)),
+  // Tamamlanmamış eğitimde hata verir; { force: true } ile yine de verilir. { here: true } seçimi bu istemcide açar.
+  grantFeat: (ref, { force = false, here = false } = {}) => {
+    const actor = requireTraining(resolveActor(ref));
+    if (!force && !getTraining(actor).complete) throw new Error(`${MODULE_ID} | ${actor.name} has not completed the training`);
+    return grantFeat(actor, { here });
+  }
+};
 
 function escapeHtml(value) {
   return String(value)
