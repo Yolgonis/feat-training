@@ -9,7 +9,7 @@ const vm = require("node:vm");
 const MODULE_ID = "feat-training";
 const EXPORTS = [
   "getCheckpointSessions", "getProgressGain", "isNaturalOne", "getTargetSessions", "isTrainingComplete",
-  "isAtCheckpoint", "getStoredCleared", "addHours", "setSessions", "rollCheckpointAbilityCheck", "resetTraining", "addHoursToGroup"
+  "isAtCheckpoint", "getStoredCleared", "addHours", "setSessions", "rollCheckpointAbilityCheck", "resetTraining", "addHoursToGroup", "getHistory", "undoLastChange", "historyLine"
 ];
 const file = path.join(__dirname, "..", "scripts", "feat-training-tracker.js");
 const source = fs.readFileSync(file, "utf8");
@@ -30,7 +30,7 @@ function load(settings = {}) {
   const sandbox = {
     console,
     Hooks: { once() {}, on() {} },
-    game: { settings: { get: (id, key) => values[key] }, i18n: { lang: "en" } },
+    game: { settings: { get: (id, key) => values[key] }, i18n: { lang: "en" }, user: { id: "gm", isGM: true } },
     foundry: { applications: { api: { ApplicationV2: class {}, DialogV2: class { static prompt = async options => sandbox.promptAnswer?.(options) ?? null; } } } },
     ui: { notifications: { info: m => messages.info.push(m), warn: m => messages.warn.push(m) } },
     ChatMessage: { create: async data => messages.chat.push(data.content), getSpeaker: () => ({}) },
@@ -141,7 +141,8 @@ test("a failed check drops to the previous checkpoint and starts recovery", asyn
   const { ft, messages } = load();
   const actor = origin({ sessions: 144, clearedCheckpoint: 96 });
   assert.equal(await roll(ft, actor, { success: false, die: 5 }), false);
-  assert.deepEqual({ ...actor.flags }, { featCategory: "origin", sessions: 96, clearedCheckpoint: 96, recoveryUntil: 144 });
+  const { history, ...progress } = actor.flags;
+  assert.deepEqual(progress, { featCategory: "origin", sessions: 96, clearedCheckpoint: 96, recoveryUntil: 144 });
   assert.equal(messages.chat.length, 1);
 
   await ft.addHours(actor, 10);
@@ -274,4 +275,55 @@ test("group hours go to the picked characters, each by their own rules", async (
   all.splice(0, all.length, waiting, noFeat);
   await ft.addHoursToGroup();
   assert.equal(messages.warn.length, 1, "nothing to add to");
+});
+
+test("every progress change is recorded and the last one can be undone", async () => {
+  const { ft } = load();
+  const actor = origin();
+  const types = () => Array.from(ft.getHistory(actor), entry => entry.type);
+  const progress = () => [actor.flags.sessions, actor.flags.clearedCheckpoint ?? null, actor.flags.recoveryUntil ?? null];
+
+  await ft.addHours(actor, 40);
+  await ft.addHours(actor, 40);
+  assert.deepEqual(types(), ["add", "add"]);
+  assert.equal(ft.historyLine(ft.getHistory(actor)[1]), "Added 40 h (40 → 48)");
+  assert.equal(ft.getHistory(actor)[1].user, "gm");
+
+  await ft.addHours(actor, 8);
+  assert.deepEqual(types(), ["add", "add"], "a blocked add changes nothing and is not recorded");
+
+  await roll(ft, actor, { success: true, die: 12 });
+  await ft.addHours(actor, 48);
+  await roll(ft, actor, { success: false, die: 3 });
+  assert.deepEqual(types(), ["add", "add", "pass", "add", "fail"]);
+  assert.deepEqual(progress(), [48, 48, 96]);
+
+  assert.equal(await ft.undoLastChange(actor), true);
+  assert.deepEqual(progress(), [96, 48, null], "the failed check is taken back, recovery included");
+  assert.deepEqual(types(), ["add", "add", "pass", "add"]);
+
+  await roll(ft, actor, { success: true, die: 1 });
+  assert.equal(types().at(-1), "nat1");
+  assert.deepEqual(progress(), [0, 0, 96]);
+  await ft.undoLastChange(actor);
+  assert.deepEqual(progress(), [96, 48, null]);
+
+  await ft.undoLastChange(actor);
+  await ft.undoLastChange(actor);
+  assert.deepEqual(progress(), [48, 0, null], "undoing the pass makes the check due again");
+  await ft.undoLastChange(actor);
+  await ft.undoLastChange(actor);
+  assert.deepEqual(types(), []);
+  assert.equal(actor.flags.sessions, 0);
+  assert.equal(await ft.undoLastChange(actor), false, "nothing left to undo");
+});
+
+test("history keeps the last 30 changes and ends with the training", async () => {
+  const { ft } = load({ checkpointDC: 0 });
+  const actor = origin();
+  for (let i = 0; i < 35; i++) await ft.addHours(actor, 1);
+  assert.equal(ft.getHistory(actor).length, 30);
+  assert.equal(ft.getHistory(actor)[0].before.hours, 5);
+  await ft.resetTraining(actor);
+  assert.deepEqual([...ft.getHistory(actor)], []);
 });

@@ -196,7 +196,7 @@ Hooks.on("createItem", async (item, options, userId) => {
 
 async function resetTraining(actor) {
   const keys = ["sessions", "clearedCheckpoint", "recoveryUntil", "targetSessions", "trainingName",
-    "featUuid", "featCategory", "featIdentifier", "featRepeatable", "request"];
+    "featUuid", "featCategory", "featIdentifier", "featRepeatable", "request", "history"];
   await actor.update(Object.fromEntries(keys.map(key => [`flags.${MODULE_ID}.-=${key}`, null])));
 }
 
@@ -454,6 +454,8 @@ async function linkFeat(actor, item) {
     [`flags.${MODULE_ID}.trainingName`]: item.name,
     // Bağlanan feat, oyuncunun bekleyen isteğinin yerini alır.
     [`flags.${MODULE_ID}.-=request`]: null,
+    // Geçmiş bir eğitime aittir; yeni bağlanan feat temiz başlar.
+    [`flags.${MODULE_ID}.-=history`]: null,
     ...(useAuto ? {
       [`flags.${MODULE_ID}.-=targetSessions`]: null,
       [`flags.${MODULE_ID}.sessions`]: Math.min(current, target),
@@ -566,6 +568,81 @@ async function setSessions(actor, sessions, targetSessions, checkpointCount, { r
   await actor.update(update);
 }
 
+// ---------------- Geçmiş ve geri alma ----------------
+// İlerlemeyi değiştiren her işlem (saat ekleme, saat yazma, checkpoint zarı, sıfırlama) karakterde
+// flags.feat-training.history listesine yazılır: önceki ve sonraki durumla birlikte. Son kayıt geri alınabilir.
+const HISTORY_LIMIT = 30;
+
+function progressSnapshot(actor) {
+  const value = key => { const v = actor.getFlag(MODULE_ID, key); return Number.isFinite(v) ? v : null; };
+  return { hours: value("sessions") ?? 0, cleared: value("clearedCheckpoint"), recovery: value("recoveryUntil") };
+}
+
+function getHistory(actor) {
+  const history = actor.getFlag(MODULE_ID, "history");
+  return Array.isArray(history) ? history : [];
+}
+
+// before: işlemden önce alınmış progressSnapshot. Hiçbir şey değişmediyse kayıt yazılmaz.
+async function recordHistory(actor, type, before, extra = {}) {
+  const after = progressSnapshot(actor);
+  if (before.hours === after.hours && before.cleared === after.cleared && before.recovery === after.recovery) return;
+  const entry = { time: Date.now(), user: game.user?.id ?? null, type, before, after, ...extra };
+  await actor.update({ [`flags.${MODULE_ID}.history`]: [...getHistory(actor), entry].slice(-HISTORY_LIMIT) });
+}
+
+// Son kaydı geri alır: saat, geçilen checkpoint ve telafi sınırı kayıttan önceki hâline döner.
+async function undoLastChange(actor) {
+  const history = getHistory(actor);
+  const last = history.at(-1);
+  if (!last) return false;
+  const field = (key, value) => value === null || value === undefined
+    ? { [`flags.${MODULE_ID}.-=${key}`]: null }
+    : { [`flags.${MODULE_ID}.${key}`]: value };
+  await actor.update({
+    ...field("sessions", last.before.hours),
+    ...field("clearedCheckpoint", last.before.cleared),
+    ...field("recoveryUntil", last.before.recovery),
+    [`flags.${MODULE_ID}.history`]: history.slice(0, -1)
+  });
+  return true;
+}
+
+function historyLine(entry) {
+  const values = { hours: entry.amount, from: entry.before.hours, to: entry.after.hours };
+  switch (entry.type) {
+    case "add": return t("Added {hours} h ({from} → {to})", values);
+    case "set": return t("Hours set ({from} → {to})", values);
+    case "pass": return t("Passed the checkpoint at {from} h", values);
+    case "fail": return t("Failed the checkpoint ({from} → {to})", values);
+    case "nat1": return t("Failed the checkpoint with a natural 1 ({from} → {to})", values);
+    case "reset": return t("Progress reset ({from} → {to})", values);
+    default: return t("Changed ({from} → {to})", values);
+  }
+}
+
+async function historyDialog(actor) {
+  const history = getHistory(actor);
+  const rows = history.toReversed().map((entry, index) => `<li class="${index ? "" : "ftd-history-last"}">
+      <span>${historyLine(entry)}</span>
+      <small>${escapeHtml(game.users.get(entry.user)?.name ?? "?")} · ${new Date(entry.time).toLocaleString()}</small>
+    </li>`).join("");
+  const undo = await foundry.applications.api.DialogV2.wait({
+    classes: ["ftd-dialog-history"],
+    window: { title: t("History — {actor}", { actor: actor.name }) },
+    content: history.length
+      ? `<ol class="ftd-history">${rows}</ol><p class="hint">${t("The last {count} changes are kept. Undo puts the hours, passed checkpoints and recovery back to how they were before the newest change.", { count: HISTORY_LIMIT })}</p>`
+      : `<p>${t("No changes recorded yet.")}</p>`,
+    buttons: [
+      ...(history.length ? [{ action: "undo", icon: "fas fa-rotate-left", label: t("Undo last change"), callback: () => true }] : []),
+      { action: "close", icon: "fas fa-xmark", label: t("Close"), default: true, callback: () => false }
+    ],
+    rejectClose: false
+  });
+  if (!undo) return;
+  if (await undoLastChange(actor)) ui.notifications.info(t("{actor}'s last change was undone.", { actor: actor.name }));
+}
+
 // İşaretler: geçilmiş (altın), zarı bekleyen (vurgulu), ileride (soluk).
 function renderCheckpointMarkers(sessions, clearedCheckpoint, targetSessions, checkpointCount) {
   return getCheckpointSessions(targetSessions, checkpointCount).map(checkpointSessions => {
@@ -648,6 +725,7 @@ async function rollCheckpointAbilityCheck(actor, ability, targetSessions, checkp
   const naturalOne = isNaturalOne(roll);
   const success = roll.isSuccess && !naturalOne;
   const current = actor.getFlag(MODULE_ID, "sessions") ?? 0;
+  const before = progressSnapshot(actor);
 
   if (success) {
     // Telafi, başarısız olunan noktaya kadar sürer; aradaki checkpoint'i geçmek onu bitirmez.
@@ -655,11 +733,13 @@ async function rollCheckpointAbilityCheck(actor, ability, targetSessions, checkp
       [`flags.${MODULE_ID}.clearedCheckpoint`]: current,
       ...(getRecoveryUntil(actor, current) ? {} : { [`flags.${MODULE_ID}.-=recoveryUntil`]: null })
     });
+    await recordHistory(actor, "pass", before);
     if (current >= targetSessions) await completeTraining(actor);
     else ui.notifications.info(t("{actor} passed the checkpoint check.", { actor: actor.name }));
   } else {
     const steps = naturalOne ? getNaturalOneSteps() : 1;
     const previousCheckpoint = await failCheckpoint(actor, current, targetSessions, checkpointCount, { steps });
+    await recordHistory(actor, naturalOne ? "nat1" : "fail", before);
     const values = { actor: escapeHtml(actor.name), steps, from: current, to: previousCheckpoint, multiplier: getRecoveryMultiplier() };
 
     await ChatMessage.create({
@@ -863,7 +943,9 @@ async function addHours(actor, amount) {
   // Eşiği aşmış ilerleme (ör. checkpoint sonradan açıldıysa) hiçbir zaman geriye gitmez.
   const next = Math.max(current, Math.min(current + gain, limit));
 
+  const before = progressSnapshot(actor);
   await setSessions(actor, next, targetSessions, checkpointCount);
+  await recordHistory(actor, "add", before, { amount });
 
   if (next >= targetSessions && current < targetSessions) {
     await announceReachedTarget(actor, checkpointCount);
@@ -911,11 +993,13 @@ async function setHoursDialog(actor) {
   const cleared = answer.repair
     ? getCheckpointSessions(targetSessions, checkpointCount).filter(v => v <= next).pop() ?? 0
     : Math.max(stored, getCheckpointSessions(targetSessions, checkpointCount).filter(v => v < next).pop() ?? 0);
+  const before = progressSnapshot(actor);
   await actor.update({
     [`flags.${MODULE_ID}.sessions`]: next,
     [`flags.${MODULE_ID}.clearedCheckpoint`]: cleared,
     ...(getRecoveryUntil(actor, next) ? {} : { [`flags.${MODULE_ID}.-=recoveryUntil`]: null })
   });
+  await recordHistory(actor, "set", before);
 
   if (next >= targetSessions && current < targetSessions) {
     await announceReachedTarget(actor, checkpointCount);
@@ -976,7 +1060,9 @@ async function resetDialog(actor) {
   if (!confirmReset) return;
   const targetSessions = getTargetSessions(actor);
   const checkpointCount = normalizeCheckpointCount(actor.getFlag(MODULE_ID, "checkpointCount") ?? getDefaultCheckpointCount());
+  const before = progressSnapshot(actor);
   await setSessions(actor, 0, targetSessions, checkpointCount, { resetCleared: true });
+  await recordHistory(actor, "reset", before);
 }
 
 // ---------------- Marifet seçici ----------------
@@ -1318,6 +1404,7 @@ function dashboardHtml() {
         ${noFeat ? "" : `<span class="ftd-btn-group">
           ${actionButton("set", "pen-to-square", t("Set hours"), t("Write the total hours directly"), { iconOnly: true })}
           ${actionButton("goal", "bullseye", t("Goal"), t("Change the target hours"), { iconOnly: true })}
+          ${actionButton("history", "clock-rotate-left", t("History"), t("See this training's changes and undo the last one"), { iconOnly: true })}
           ${actionButton("reset", "rotate-left", t("Reset"), t("Set the hours back to 0 (keeps the feat)"), { danger: true, iconOnly: true })}
           ${actionButton("unlink", "link-slash", t("Remove"), t("Remove this training completely (hours and feat)"), { danger: true, iconOnly: true })}
         </span>`}
@@ -1336,6 +1423,7 @@ const DASHBOARD_ACTIONS = {
   set: setHoursDialog,
   goal: goalDialog,
   reset: resetDialog,
+  history: historyDialog,
   unlink: removeTraining,
   undo: undoGrant,
   grant: (actor, event) => grantFeat(actor, { here: event?.shiftKey }),

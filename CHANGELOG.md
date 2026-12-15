@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0 (2026-12-15)
+
+- Dashboard: **History** lists a training's last 30 progress changes and can undo the newest one.
+
 ## 0.10.0 (2026-12-15)
 
 - Dashboard: **Add hours to group** adds the same hours to several characters at once.
