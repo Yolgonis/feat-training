@@ -33,6 +33,7 @@ All GM management lives on one screen. Open it from the graduation-cap button un
 
 - Every player character is a row, including those without a training. A row shows the feat, a progress bar with checkpoint markers, the hours and the status (Training, Checkpoint, Recovery, Complete, Feat granted, No feat). **Characters** chooses which characters are listed.
 - **Add hours** adds the hours trained, **Set hours** writes the total directly, **Goal** changes the target, **Reset** sets the hours back to 0, and a completed training shows a highlighted **Grant feat**.
+- **Add hours to group** (top right) adds the same hours to several characters at once, for downtime the party spends together. Every training in progress is ticked by default; a character waiting on a checkpoint check cannot be picked. Each character still follows their own checkpoints and recovery.
 - To fix a mistake: **Remove** deletes the training completely (hours, goal and feat link; a feat already granted stays on the character). After a feat is granted the row shows **Undo grant**, which deletes the granted feat from the character through dnd5e's own delete dialog. The button stays for as long as the feat is on the character.
 - If the saved progress is inconsistent (passed checkpoints ahead of the hours), the row shows a "checkpoints ahead of hours" warning; a checkbox in **Set hours** recalculates the passed checkpoints from the hours.
 - Drop a feat on a row to start that character's training.

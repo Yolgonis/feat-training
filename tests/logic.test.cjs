@@ -9,7 +9,7 @@ const vm = require("node:vm");
 const MODULE_ID = "feat-training";
 const EXPORTS = [
   "getCheckpointSessions", "getProgressGain", "isNaturalOne", "getTargetSessions", "isTrainingComplete",
-  "isAtCheckpoint", "getStoredCleared", "addHours", "setSessions", "rollCheckpointAbilityCheck", "resetTraining"
+  "isAtCheckpoint", "getStoredCleared", "addHours", "setSessions", "rollCheckpointAbilityCheck", "resetTraining", "addHoursToGroup"
 ];
 const file = path.join(__dirname, "..", "scripts", "feat-training-tracker.js");
 const source = fs.readFileSync(file, "utf8");
@@ -31,20 +31,25 @@ function load(settings = {}) {
     console,
     Hooks: { once() {}, on() {} },
     game: { settings: { get: (id, key) => values[key] }, i18n: { lang: "en" } },
-    foundry: { applications: { api: { ApplicationV2: class {}, DialogV2: class {} } } },
+    foundry: { applications: { api: { ApplicationV2: class {}, DialogV2: class { static prompt = async options => sandbox.promptAnswer?.(options) ?? null; } } } },
     ui: { notifications: { info: m => messages.info.push(m), warn: m => messages.warn.push(m) } },
     ChatMessage: { create: async data => messages.chat.push(data.content), getSpeaker: () => ({}) },
     CONFIG: { DND5E: { abilities: { str: { label: "Strength" } } } }
   };
   sandbox.globalThis = sandbox;
   vm.runInNewContext(instrumented, sandbox, { filename: file });
-  return { ft: sandbox.__ft, messages, values };
+  return { ft: sandbox.__ft, messages, values, sandbox };
 }
 
+let actorCount = 0;
 function makeActor(flags = {}) {
   const data = { ...flags };
   return {
     name: "Tester",
+    id: `actor${++actorCount}`,
+    type: "character",
+    img: "",
+    items: { get: () => undefined, some: () => false, find: () => undefined, filter: () => [] },
     flags: data,
     getFlag: (id, key) => data[key],
     async update(changes) {
@@ -236,4 +241,37 @@ test("passed checkpoints survive corrections; records without the flag are deriv
   assert.equal(ft.getStoredCleared(origin({ sessions: 96 }), 96, 480, 10), 48, "standing on a checkpoint is not passing it");
   assert.equal(ft.isAtCheckpoint(96, 480, 10, 48), true);
   assert.equal(ft.isAtCheckpoint(96, 480, 10, 96), false);
+});
+
+test("group hours go to the picked characters, each by their own rules", async () => {
+  const { ft, sandbox, messages, values } = load();
+  const training = origin({ featUuid: "x", sessions: 10 });
+  const recovering = origin({ featUuid: "x", sessions: 48, clearedCheckpoint: 48, recoveryUntil: 96 });
+  const waiting = origin({ featUuid: "x", sessions: 48, clearedCheckpoint: 0 });
+  const skipped = origin({ featUuid: "x", sessions: 20 });
+  const noFeat = makeActor({});
+  const all = [training, recovering, waiting, skipped, noFeat];
+  values.hiddenActors = [];
+  sandbox.game.actors = { filter: fn => all.filter(fn), get: id => all.find(a => a.id === id) };
+
+  let offered;
+  sandbox.promptAnswer = options => {
+    offered = options.content;
+    return { amount: 8, ids: [training.id, recovering.id] };
+  };
+  await ft.addHoursToGroup();
+  assert.equal(training.flags.sessions, 18);
+  assert.equal(recovering.flags.sessions, 64, "8 h count double while recovering");
+  assert.equal(waiting.flags.sessions, 48);
+  assert.equal(skipped.flags.sessions, 20);
+  assert.ok(offered.includes(`value="${waiting.id}" disabled`), "a character waiting on a check cannot be picked");
+  assert.ok(!offered.includes(noFeat.id), "characters without a training are not offered");
+
+  sandbox.promptAnswer = () => null;
+  await ft.addHoursToGroup();
+  assert.equal(training.flags.sessions, 18, "cancelling adds nothing");
+
+  all.splice(0, all.length, waiting, noFeat);
+  await ft.addHoursToGroup();
+  assert.equal(messages.warn.length, 1, "nothing to add to");
 });

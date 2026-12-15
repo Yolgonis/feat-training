@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 (2026-12-15)
+
+- Dashboard: **Add hours to group** adds the same hours to several characters at once.
+- Tests for the checkpoint, recovery and completion rules; they run on every push.
+
 ## 0.9.2 (2026-12-15)
 
 - README rewritten in English; this changelog added.

@@ -1188,6 +1188,47 @@ async function chooseVisibleActors() {
   await game.settings.set(MODULE_ID, "hiddenActors", chosen);
 }
 
+// GM: seçilen karakterlerin hepsine aynı saati ekler (grup hâlinde geçen downtime).
+// Zarını bekleyen karakter seçilemez; her karakter kendi checkpoint ve telafi kuralına göre ilerler.
+async function addHoursToGroup() {
+  const rows = trainingRows().filter(r => r.linked && !r.completed).sort((a, b) => a.actor.name.localeCompare(b.actor.name));
+  if (!rows.some(r => !r.ready)) return ui.notifications.warn(t("No training can take hours right now."));
+  const boxes = rows.map(r => `<label class="ftd-pick">
+      <input type="checkbox" name="actor" value="${r.actor.id}" ${r.ready ? "disabled" : "checked"}>
+      <img src="${r.actor.img}" alt="">
+      <span>${escapeHtml(r.actor.name)}</span>
+      <small>${r.ready ? t("waiting for a checkpoint check") : t("{hours} / {goal} h", { hours: r.sessions, goal: r.target })}</small>
+    </label>`).join("");
+  const content = `<div class="form-group"><label>${t("Hours")}</label><input type="number" name="amount" value="4" min="1" step="1" autofocus></div>
+    <div class="ftd-picks-tools">
+      <button type="button" data-pick="all">${t("All")}</button>
+      <button type="button" data-pick="none">${t("None")}</button>
+    </div>
+    <div class="ftd-picks">${boxes}</div>`;
+  const answer = await foundry.applications.api.DialogV2.prompt({
+    classes: ["ftd-dialog-picks"],
+    window: { title: t("Add hours to group") },
+    content,
+    ok: { icon: "fas fa-plus", label: t("Add hours"), callback: (event, button) => ({
+      amount: button.form.elements.amount.valueAsNumber,
+      ids: [...button.form.querySelectorAll('input[name="actor"]:checked')].map(input => input.value)
+    }) },
+    render: (event, dialog) => {
+      const root = dialog.element;
+      root.querySelectorAll("[data-pick]").forEach(btn => btn.addEventListener("click", () => {
+        root.querySelectorAll('input[name="actor"]:not(:disabled)').forEach(input => { input.checked = btn.dataset.pick === "all"; });
+      }));
+    },
+    rejectClose: false
+  });
+  if (!answer || !Number.isFinite(answer.amount) || answer.amount < 1) return;
+  const amount = Math.floor(answer.amount);
+  for (const id of answer.ids) {
+    const actor = game.actors.get(id);
+    if (actor) await addHours(actor, amount);
+  }
+}
+
 function trainingRows() {
   const hidden = hiddenActorIds();
   return playerCharacters()
@@ -1242,6 +1283,7 @@ function dashboardHtml() {
     ${stat(count(r => r.request), t("requests"))}
     <span class="ftd-summary-end">
       ${hiddenCount ? `<small>${t("{count} hidden", { count: hiddenCount })}</small>` : ""}
+      <button type="button" data-act="group" class="ftd-btn" data-tooltip="${t("Add the same hours to several characters at once")}"><i class="fas fa-user-clock"></i> ${t("Add hours to group")}</button>
       <button type="button" data-act="visible" class="ftd-btn"><i class="fas fa-users"></i> ${t("Characters")}</button>
     </span>
   </div>`;
@@ -1304,6 +1346,7 @@ const DASHBOARD_ACTIONS = {
 
 function wireDashboard(root) {
   root.querySelector('[data-act="visible"]')?.addEventListener("click", chooseVisibleActors);
+  root.querySelector('[data-act="group"]')?.addEventListener("click", addHoursToGroup);
   root.querySelectorAll("tr[data-actor]").forEach(row => {
     const actor = game.actors.get(row.dataset.actor);
     row.querySelector('[data-act="sheet"]')?.addEventListener("click", () => actor.sheet.render(true));
